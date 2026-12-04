@@ -23,6 +23,7 @@ Made for devices like ColorOS that have no option to show the date in the status
 - **Tells screen situations apart.** Split screen, floating windows and their three-dot menu, the keyboard, and rotations while apps open and close can make the status bar look ambiguous. Each case is handled separately so the date never blinks or lingers on its own.
 - **Snaps into place on rotation.** It remembers where the clock sits in portrait and landscape, and moves straight to the new spot while rotating, over an app or on the home screen.
 - **Automatic text color.** Fades between the system clock's own light and dark text colors to match the status bar brightness.
+- **Tap to open the calendar (optional).** Tapping the date opens Google Calendar at today, or the calendar app you choose; without Google Calendar, Android asks which app to use.
 - **Per display size settings.** Size and position are saved separately for each display size (Small, Default and so on) and applied automatically.
 - **Follows the system language.** The UI is in Korean when the device language is Korean, and in English for every other language. The default date format in the status bar follows the language too.
 - **Update notice.** Once a day it asks GitHub whether a new release is out and tells you with a notification. That is its only network use; it sends nothing about your device or screen, and you can turn it off in the settings.
@@ -90,6 +91,7 @@ If ColorOS throws a `SecurityException`, turn on **Disable System Optimization**
 |---|---|
 | Keep running | Show in recents |
 | Display | Show date, format, text color, font, weight |
+| Tap | Tap the date to open the calendar, calendar app |
 | Size and position | Display size profile (Auto, Small, Default), text size, gap to clock, gap to notification icons, height adjustments |
 | Notification icons | Send test notification, move time when notification icons appear or go |
 | Hiding | Hide in fullscreen, hide when the clock hides, show early when leaving fullscreen |
@@ -139,6 +141,8 @@ The date moves with the status bar changes the system reports. When the system d
 
 - **Split screen**: the system reports the status bar only after it has fully dropped in, so the date appears slightly after the clock. When hiding, it follows the bar up from wherever the bar is mid-slide.
 - **Apps that fade the status bar out in place (e.g. Ridi)**: the moment the fade starts can't be detected, so the date disappears after the clock has fully gone.
+- **Apps that turn to landscape to go fullscreen (e.g. YouTube on a phone)**: a rotation also takes the status bar away for a moment, so the date waits until the bar has stayed away longer than a rotation keeps it (learned per device, about 0.6 s on a Pixel).
+- **Tap to open the calendar**: while it is on, a pull down that starts on the date opens the notification shade at once instead of following your finger.
 - **Entering the notification shade and the recents screen**: the signal arrives after the clock starts fading, so the date disappears about 0.1 s late.
 - It may not find the clock on other manufacturers' status bar layouts. In that case turn off **Attach to the clock automatically** and set the X position yourself.
 

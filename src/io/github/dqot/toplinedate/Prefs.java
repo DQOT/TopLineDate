@@ -86,6 +86,11 @@ final class Prefs {
     static final String LAB_APPS = "labApps";              // Set<String> of package names
     static final boolean DEF_LAB_ROTATE = false;
 
+    // Tap
+    static final String CALENDAR_TAP = "calendarTap";      // tapping the date opens a calendar
+    static final boolean DEF_CALENDAR_TAP = false;
+    static final String CALENDAR_APP = "calendarApp";      // package; "" = Google Calendar, else ask
+
     // Updates
     static final String UPDATE_CHECK = "updateCheck";      // daily check for a new GitHub release
     static final boolean DEF_UPDATE_CHECK = true;

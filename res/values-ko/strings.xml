@@ -115,6 +115,14 @@
     <string name="test_channel">테스트 알림</string>
     <string name="test_title">TopLineDate 테스트</string>
     <string name="test_text">상단 바에서 날짜 위치를 확인하세요. 눌러서 지울 수 있습니다.</string>
+    <string name="section_tap">누르기</string>
+    <string name="calendar_tap">날짜 누르면 캘린더 열기</string>
+    <string name="calendar_tap_help">날짜 위에서 시작해 쓸어내리면 알림창이 손가락을 따라오지 않고 바로 열립니다.</string>
+    <string name="calendar_app">캘린더 앱</string>
+    <string name="calendar_auto">자동 (구글 캘린더, 없으면 물어보기)</string>
+    <string name="calendar_auto_value">자동: %1$s</string>
+    <string name="calendar_ask">물어보기</string>
+    <string name="calendar_none">캘린더 앱이 없습니다</string>
     <string name="section_updates">업데이트</string>
     <string name="update_check">업데이트 확인</string>
     <string name="update_check_help">하루 한 번 GitHub에서 최신 릴리스를 확인하고, 새 버전이 있으면 알려 줍니다. 앱의 유일한 인터넷 사용이며, 그 밖에는 아무것도 보내지 않습니다.</string>

@@ -118,6 +118,14 @@
     <string name="test_channel">Test notifications</string>
     <string name="test_title">TopLineDate test</string>
     <string name="test_text">Check where the date sits in the status bar. Tap to dismiss.</string>
+    <string name="section_tap">Tap</string>
+    <string name="calendar_tap">Tap the date to open the calendar</string>
+    <string name="calendar_tap_help">A pull down that starts on the date opens the notifications at once instead of following your finger.</string>
+    <string name="calendar_app">Calendar app</string>
+    <string name="calendar_auto">Automatic (Google Calendar, otherwise ask)</string>
+    <string name="calendar_auto_value">Auto: %1$s</string>
+    <string name="calendar_ask">Ask</string>
+    <string name="calendar_none">No calendar app found</string>
     <string name="section_updates">Updates</string>
     <string name="update_check">Check for updates</string>
     <string name="update_check_help">Once a day, asks GitHub for the latest release and notifies you when there is a new version. This is the app\'s only network access; nothing else is sent.</string>

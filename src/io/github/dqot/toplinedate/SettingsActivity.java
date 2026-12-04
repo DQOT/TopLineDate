@@ -87,6 +87,11 @@ public class SettingsActivity extends Activity {
         text(getString(R.string.font), getString(R.string.font_help), Prefs.FONT, Prefs.DEF_FONT);
         number(getString(R.string.weight), getString(R.string.weight_help), Prefs.WEIGHT, Prefs.DEF_WEIGHT, 100, false);
 
+        section(getString(R.string.section_tap), null);
+        toggle(getString(R.string.calendar_tap), getString(R.string.calendar_tap_help),
+                Prefs.CALENDAR_TAP, Prefs.DEF_CALENDAR_TAP, null);
+        calendarChooser();
+
         section(getString(R.string.section_size_position), getString(R.string.section_size_position_help));
         profileChooser();
         number(getString(R.string.text_size), getString(R.string.unit_px), Prefs.SIZE, 0, 0.5f, true);
@@ -149,6 +154,51 @@ public class SettingsActivity extends Activity {
                 .putExtra(EXTRA_LABS, true)));
         card.addView(entry);
         trimDivider();
+    }
+
+    private void calendarChooser() {
+        LinearLayout row = row();
+        row.addView(labels(getString(R.string.calendar_app), null),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView value = small("");
+        value.setTextSize(15);
+        row.addView(value);
+        Runnable show = () -> {
+            String chosen = prefs.getString(Prefs.CALENDAR_APP, "");
+            String target = CalendarApps.target(this);
+            java.util.Map<String, String> apps = CalendarApps.list(this);
+            if (chosen.isEmpty() || !chosen.equals(target)) {
+                value.setText(target.isEmpty() ? getString(R.string.calendar_ask)
+                        : getString(R.string.calendar_auto_value, apps.containsKey(target) ? apps.get(target) : target));
+            } else {
+                value.setText(apps.containsKey(chosen) ? apps.get(chosen) : chosen);
+            }
+        };
+        show.run();
+        row.setOnClickListener(v -> {
+            java.util.Map<String, String> apps = CalendarApps.list(this);
+            java.util.List<String> pkgs = new java.util.ArrayList<>();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            pkgs.add("");
+            names.add(getString(R.string.calendar_auto));
+            for (java.util.Map.Entry<String, String> a : apps.entrySet()) {
+                pkgs.add(a.getKey());
+                names.add(a.getValue());
+            }
+            int checked = Math.max(0, pkgs.indexOf(prefs.getString(Prefs.CALENDAR_APP, "")));
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.calendar_app)
+                    .setSingleChoiceItems(names.toArray(new String[0]), checked, (d, which) -> {
+                        String pkg = pkgs.get(which);
+                        if (pkg.isEmpty()) prefs.edit().remove(Prefs.CALENDAR_APP).apply();
+                        else prefs.edit().putString(Prefs.CALENDAR_APP, pkg).apply();
+                        show.run();
+                        d.dismiss();
+                    })
+                    .show();
+        });
+        card.addView(row);
+        divider();
     }
 
     private void applyUpdateCheck() {

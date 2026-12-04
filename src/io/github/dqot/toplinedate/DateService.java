@@ -25,6 +25,8 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -114,6 +116,9 @@ public class DateService extends AccessibilityService
     private TextView view;
     private WindowManager.LayoutParams params;
     private boolean attached;
+    private boolean touchable;                      // takes taps (calendar) while shown
+    private float downX, downY;
+    private boolean swiped;
 
     // ---- system state -------------------------------------------------------------------------
     private boolean screenOn = true;
@@ -158,6 +163,11 @@ public class DateService extends AccessibilityService
     private long hiddenAt = -10_000;
     private long holdUntil;                         // no showing before (unlock, rotation)
     private long rotationGraceUntil;                // stay up through a rotation until
+    // How long a plain rotation keeps the bar out of the list, learned per device (phone ~0.45 s).
+    // Gone longer than that in an app: the app turned to go fullscreen (YouTube), not a rotation.
+    private long rotateGapMax;
+    private String homePackage = "";
+    private static final long ROTATE_FULLSCREEN_MIN = 500;
     private long settleUntil;                       // ignore clock flicker until
     private boolean predictShown;                   // shown early while leaving fullscreen
     private boolean fromFullscreen;                 // hidden because an app went fullscreen
@@ -239,6 +249,10 @@ public class DateService extends AccessibilityService
         screenDpi = getResources().getConfiguration().densityDpi;
         loadClockGeometry();
         loadSystemTints();
+        rotateGapMax = getSharedPreferences("anchor", MODE_PRIVATE).getLong("rotateGap", 0);
+        android.content.pm.ResolveInfo home = getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
+        if (home != null && home.activityInfo != null) homePackage = home.activityInfo.packageName;
         UpdateCheck.schedule(this);
         rotator = new FullscreenRotator(this, prefs);
         rotator.restoreIfStale();
@@ -247,6 +261,7 @@ public class DateService extends AccessibilityService
         view.setSingleLine(true);
         view.setIncludeFontPadding(false);
         view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setOnTouchListener(this::onDateTouch);
         // Overlays are not told whether the bar is shown, but they do get its height.
         view.setOnApplyWindowInsetsListener((v, insets) -> {
             int top = insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
@@ -734,6 +749,16 @@ public class DateService extends AccessibilityService
             }
         }
         statusBarVisible = found;
+        boolean afterRotation = barGoneSince >= lastConfigAt - 300 && barGoneSince - lastConfigAt < 1000;
+        if (found && afterRotation && now - barGoneSince < 1200 && !fromFullscreen) {
+            long gap = now - barGoneSince;
+            if (gap > rotateGapMax) {
+                rotateGapMax = gap;
+                getSharedPreferences("anchor", MODE_PRIVATE).edit().putLong("rotateGap", gap).apply();
+                Log.i(TAG, "rotation gap learned " + gap + " ms");
+            }
+        }
+        if (!found && now < rotationGraceUntil) recheckIn(rotateFullscreenMs() + 5);
         if (found) {
             barListedAt = now;
             rotationGraceUntil = 0;   // a rotation is over once the bar has left and come back
@@ -950,7 +975,7 @@ public class DateService extends AccessibilityService
         screenOn = power.isInteractive();
         unlocked = screenOn && !keyguard.isKeyguardLocked();
         long now = SystemClock.uptimeMillis();
-        boolean rotating = now < rotationGraceUntil;
+        boolean rotating = now < rotationGraceUntil && !fullscreenAfterRotation(now);
         // The clock state only means something while the bar is listed (in fullscreen it is
         // stale and must not block the early show); the menu overlay and settling ignore it.
         // A floating window's menu hides the clock ~20 ms before the menu is listed: wait for it.
@@ -1013,7 +1038,45 @@ public class DateService extends AccessibilityService
                 view.setVisibility(View.INVISIBLE);
             }
         }
+        updateTouchable();
         report();
+    }
+
+    /**
+     * With "tap opens calendar" on, the date window takes touches while shown. Then a pull down
+     * that starts on it no longer reaches the status bar, so it opens the shade itself.
+     */
+    private void updateTouchable() {
+        boolean want = attached && shown && prefs.getBoolean(Prefs.CALENDAR_TAP, Prefs.DEF_CALENDAR_TAP);
+        if (want == touchable) return;
+        touchable = want;
+        if (want) params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        else params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        windowManager.updateViewLayout(view, params);
+    }
+
+    private boolean onDateTouch(View v, MotionEvent e) {
+        int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getRawX();
+                downY = e.getRawY();
+                swiped = false;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (!swiped && e.getRawY() - downY > slop) {
+                    swiped = true;
+                    performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+                if (!swiped && Math.abs(e.getRawX() - downX) <= slop && Math.abs(e.getRawY() - downY) <= slop) {
+                    Log.i(TAG, "date tapped: calendar");
+                    CalendarApps.open(this);
+                }
+                break;
+        }
+        return true;
     }
 
     private void showNow(boolean drop) {
@@ -1298,6 +1361,18 @@ public class DateService extends AccessibilityService
     // ============================================================================================
 
     /** Package of the application window with focus (falls back to the top-most one). */
+    private long rotateFullscreenMs() {
+        return Math.max(ROTATE_FULLSCREEN_MIN, rotateGapMax + 150);
+    }
+
+    /** The bar left right after a rotation and stayed away longer than a rotation keeps it: fullscreen. */
+    private boolean fullscreenAfterRotation(long now) {
+        if (statusBarVisible || barExpanded || menuOverlay || barGoneSince < lastConfigAt - 300) return false;
+        if (now - barGoneSince < rotateFullscreenMs()) return false;
+        String app = focusedAppPackage();
+        return !app.isEmpty() && !app.equals(LAUNCHER) && !app.equals(homePackage);
+    }
+
     private String focusedAppPackage() {
         AccessibilityWindowInfo pick = null;
         for (AccessibilityWindowInfo w : getWindows()) {
